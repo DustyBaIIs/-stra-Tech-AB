@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -e
+mkdir -p /var/run/sshd
+useradd -m -s /bin/bash student 2>/dev/null || true
+echo 'student:Student123!' | chpasswd
+echo 'PermitRootLogin no' > /etc/ssh/sshd_config.d/99-lab.conf
+echo 'PasswordAuthentication yes' >> /etc/ssh/sshd_config.d/99-lab.conf
+IFS=";" read -ra ROUTE_LIST <<< "${ROUTES:-}"
+for route in "${ROUTE_LIST[@]}"; do
+  if [ -n "$route" ]; then
+    ip route replace $route
+  fi
+done
+/usr/sbin/sshd
+exec nginx -g 'daemon off;'

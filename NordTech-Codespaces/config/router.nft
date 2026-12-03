@@ -1,0 +1,30 @@
+flush ruleset
+
+table inet filter {
+  chain input {
+    type filter hook input priority 0; policy drop;
+
+    iif "lo" accept
+    ct state established,related accept
+    ip protocol icmp accept
+
+    # Regel 1: SSH till routern får endast komma från klientnätet.
+    ip saddr 172.28.10.0/24 tcp dport 22 accept
+  }
+
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+
+    ct state established,related accept
+    ip protocol icmp accept
+
+    # Regel 2: Klienter får nå webbservern via HTTP.
+    ip saddr 172.28.10.0/24 ip daddr 172.28.20.10 tcp dport 80 accept
+
+    # Regel 3: Klienter får SSH:a till filservern.
+    ip saddr 172.28.10.0/24 ip daddr 172.28.20.20 tcp dport 22 accept
+
+    # Regel 4: Backupservern får SSH:a till filservern.
+    ip saddr 172.28.30.10 ip daddr 172.28.20.20 tcp dport 22 accept
+  }
+}

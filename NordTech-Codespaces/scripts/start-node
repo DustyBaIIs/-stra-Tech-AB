@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -e
+mkdir -p /var/run/sshd
+if ! id student >/dev/null 2>&1; then
+  useradd -m -s /bin/bash student
+fi
+echo 'student:Student123!' | chpasswd
+if ! id adminuser >/dev/null 2>&1; then
+  useradd -m -s /bin/bash adminuser
+fi
+echo 'adminuser:Admin123!' | chpasswd
+echo 'PermitRootLogin no' > /etc/ssh/sshd_config.d/99-lab.conf
+echo 'PasswordAuthentication yes' >> /etc/ssh/sshd_config.d/99-lab.conf
+echo 'PubkeyAuthentication yes' >> /etc/ssh/sshd_config.d/99-lab.conf
+IFS=";" read -ra ROUTE_LIST <<< "${ROUTES:-}"
+for route in "${ROUTE_LIST[@]}"; do
+  if [ -n "$route" ]; then
+    ip route replace $route
+  fi
+done
+/usr/sbin/sshd
+exec tail -f /dev/null

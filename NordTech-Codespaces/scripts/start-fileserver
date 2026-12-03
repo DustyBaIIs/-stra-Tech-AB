@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -e
+mkdir -p /var/run/sshd /srv/share /srv/public
+for spec in "adminuser:Admin123!" "readuser:ReadOnly123!" "backupuser:Backup123!" "student:Student123!"; do
+  name="${spec%%:*}"; pass="${spec#*:}"
+  id "$name" >/dev/null 2>&1 || useradd -m -s /bin/bash "$name"
+  echo "$name:$pass" | chpasswd
+done
+getent group itadmin >/dev/null || groupadd itadmin
+getent group filread >/dev/null || groupadd filread
+usermod -aG sudo,itadmin adminuser
+usermod -aG filread readuser
+chown root:itadmin /srv/share
+chmod 2770 /srv/share
+setfacl -m u:backupuser:rx /srv/share
+setfacl -d -m u:backupuser:rX /srv/share
+chown root:filread /srv/public
+chmod 2750 /srv/public
+if [ ! -f /srv/public/info.txt ]; then
+  echo 'Detta är en läsbar informationsfil på NordTechs filserver.' > /srv/public/info.txt
+  chown root:filread /srv/public/info.txt
+  chmod 640 /srv/public/info.txt
+fi
+echo 'PermitRootLogin no' > /etc/ssh/sshd_config.d/99-lab.conf
+echo 'PasswordAuthentication yes' >> /etc/ssh/sshd_config.d/99-lab.conf
+echo 'PubkeyAuthentication yes' >> /etc/ssh/sshd_config.d/99-lab.conf
+IFS=";" read -ra ROUTE_LIST <<< "${ROUTES:-}"
+for route in "${ROUTE_LIST[@]}"; do
+  if [ -n "$route" ]; then
+    ip route replace $route
+  fi
+done
+/usr/sbin/sshd
+exec tail -f /dev/null
